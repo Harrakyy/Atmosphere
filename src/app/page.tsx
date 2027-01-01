@@ -33,6 +33,15 @@ export default function HomePage() {
   const [duration, setDuration] = useState(120);
   const [guests, setGuests] = useState(4);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  // Laptop (≥1024px): tiga bagian berdampingan dan selalu terbuka; ponsel tetap akordeon
+  const [wide, setWide] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 1024px)");
+    const sync = () => setWide(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
 
   useEffect(() => {
     const now = new Date();
@@ -88,15 +97,27 @@ export default function HomePage() {
   // Kalender bekerja dengan Date lokal; string YYYY-MM-DD tetap jadi sumber kebenaran
   const toLocalDate = (s: string) => (s ? parse(s, "yyyy-MM-dd", new Date()) : undefined);
 
+  const guestStepper = (btn: string) => (
+    <span className="flex items-center gap-1">
+      <button type="button" aria-label="Kurangi tamu" className={`grid size-11 place-items-center rounded-full ${btn}`} onClick={() => setGuests((g) => Math.max(1, g - 1))}>
+        <Minus className="size-4" />
+      </button>
+      <span className="w-8 text-center text-lg font-bold">{guests}</span>
+      <button type="button" aria-label="Tambah tamu" className={`grid size-11 place-items-center rounded-full ${btn}`} onClick={() => setGuests((g) => g + 1)}>
+        <Plus className="size-4" />
+      </button>
+    </span>
+  );
+
   const chip = (on: boolean) =>
-    `h-11 rounded-full text-sm font-semibold transition-colors disabled:opacity-35 ${on ? "bg-primary text-white" : "bg-mist hover:bg-tint"}`;
+    `h-11 lg:h-10 rounded-full text-sm font-semibold transition-colors disabled:opacity-35 ${on ? "bg-primary text-white" : "bg-mist hover:bg-tint"}`;
 
   return (
     <div className="scene min-h-screen flex flex-col">
       <Header step={1} />
 
-      <form onSubmit={handleSearchRooms} className="flex-1 max-w-md w-full mx-auto px-2.5 flex flex-col">
-        <div className="px-2 pt-3 pb-4 text-white">
+      <form onSubmit={handleSearchRooms} className="flex-1 max-w-md lg:max-w-5xl w-full mx-auto px-2.5 lg:px-4 flex flex-col">
+        <div className="px-2 pt-3 pb-4 lg:pb-3 text-white">
           <h1 className="text-[26px] font-extrabold tracking-tight">Pesan ruang privat</h1>
           <p className="text-sm text-white/85 mt-1">Gratis sewa · cukup pre-order min. 1 makanan + 1 minuman</p>
         </div>
@@ -109,7 +130,7 @@ export default function HomePage() {
         )}
 
         {/* Akordeon: hanya satu bagian terbuka (details[name]); yang tertutup tetap menampilkan pilihannya */}
-        <div className="flex flex-col gap-2">
+        <div className="flex flex-col gap-2 lg:grid lg:grid-cols-2 lg:items-start lg:gap-3">
           {[
             {
               key: "tanggal",
@@ -122,7 +143,7 @@ export default function HomePage() {
                   <Calendar
                     mode="single"
                     locale={localeId}
-                    className="mx-auto bg-transparent [--cell-size:--spacing(10)]"
+                    className="mx-auto bg-transparent [--cell-size:--spacing(10)] lg:[--cell-size:--spacing(12)]"
                     selected={toLocalDate(date)}
                     defaultMonth={toLocalDate(date)}
                     disabled={[
@@ -143,7 +164,7 @@ export default function HomePage() {
               content: (
                 <div className="mt-3 flex flex-col gap-3">
                   <span className="text-sm font-semibold">Jam mulai</span>
-                  <div className="grid grid-cols-4 gap-2">
+                  <div className="grid grid-cols-4 gap-2 lg:grid-cols-6">
                     {startSlots.map((t) => (
                       <button key={t} type="button" aria-pressed={t === start} className={chip(t === start)} onClick={() => setStart(t)}>
                         {t}
@@ -176,21 +197,21 @@ export default function HomePage() {
               content: (
                 <div className="mt-3 flex items-center justify-between rounded-2xl bg-mist p-1.5 pl-4">
                   <span className="text-sm text-muted-foreground">Ruangan menyesuaikan jumlah tamu</span>
-                  <span className="flex items-center gap-1">
-                    <button type="button" aria-label="Kurangi tamu" className="grid size-11 place-items-center rounded-full bg-white" onClick={() => setGuests((g) => Math.max(1, g - 1))}>
-                      <Minus className="size-4" />
-                    </button>
-                    <span className="w-8 text-center text-lg font-bold">{guests}</span>
-                    <button type="button" aria-label="Tambah tamu" className="grid size-11 place-items-center rounded-full bg-white" onClick={() => setGuests((g) => g + 1)}>
-                      <Plus className="size-4" />
-                    </button>
-                  </span>
+                  {guestStepper("bg-white")}
                 </div>
               ),
             },
           ].map((s) => (
-            <details key={s.key} name="jadwal" open={s.open} className="group rounded-[28px] bg-white px-3.5 py-3">
-              <summary className="flex min-h-12 cursor-pointer list-none items-center gap-3 [&::-webkit-details-marker]:hidden">
+            <details
+              key={`${s.key}-${wide}`}
+              name={wide ? undefined : "jadwal"}
+              open={wide || s.open}
+              className={`group rounded-[28px] bg-white px-3.5 py-3 ${s.key === "tanggal" ? "lg:col-start-1 lg:row-span-3 lg:px-5 lg:py-4" : "lg:col-start-2"}`}
+            >
+              <summary
+                onClick={wide ? (e) => e.preventDefault() : undefined}
+                className="flex min-h-12 cursor-pointer list-none items-center gap-3 lg:cursor-default [&::-webkit-details-marker]:hidden"
+              >
                 <span className="grid size-11 shrink-0 place-items-center rounded-full bg-mist">
                   <s.icon className="size-5" />
                 </span>
@@ -198,17 +219,23 @@ export default function HomePage() {
                   <b className="text-base">{s.label}</b>
                   <span className="text-sm text-slate-600">{s.value}</span>
                 </span>
-                <ChevronDown className="size-5 text-slate-400 transition-transform group-open:rotate-180" />
+                {wide && s.key === "tamu" ? (
+                  guestStepper("bg-mist hover:bg-tint")
+                ) : (
+                  <ChevronDown className="size-5 text-slate-400 transition-transform group-open:rotate-180 lg:hidden" />
+                )}
               </summary>
-              {s.content}
+              {/* Laptop: stepper tamu sudah di baris judul */}
+              {!(wide && s.key === "tamu") && s.content}
             </details>
           ))}
-        </div>
 
-        <div className="dock mt-4 mb-3 rounded-full p-1.5">
-          <Button type="submit" variant="pastel" size="pill" className="w-full">
-            Cari ruangan kosong <ArrowRight />
-          </Button>
+          {/* Di dalam grid agar tetap sticky di ponsel; di laptop duduk di bawah Jam & Tamu */}
+          <div className="dock mt-2 mb-3 rounded-full p-1.5 lg:static lg:col-start-2 lg:mt-0">
+            <Button type="submit" variant="pastel" size="pill" className="w-full">
+              Cari ruangan kosong <ArrowRight />
+            </Button>
+          </div>
         </div>
       </form>
     </div>
