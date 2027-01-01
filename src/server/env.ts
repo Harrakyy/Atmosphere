@@ -12,7 +12,8 @@ const envSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
 });
 
-const parsed = envSchema.safeParse(process.env);
+// Variabel yang diisi kosong (mis. dari compose/Coolify) dianggap tidak diisi, supaya .optional() dan .default() berlaku
+const parsed = envSchema.safeParse(Object.fromEntries(Object.entries(process.env).filter(([, v]) => v !== "")));
 
 if (!parsed.success) {
   console.error("❌ Invalid environment variables:", parsed.error.format());
