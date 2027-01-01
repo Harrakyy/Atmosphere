@@ -52,11 +52,11 @@ export default function CekReservasiPage() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col">
-      <Header />
+    <div className="scene min-h-screen flex flex-col">
+      <Header back="/" title="Cek reservasi" />
 
-      <main className="flex-1 max-w-md w-full mx-auto p-4 md:py-12 flex flex-col justify-center gap-6">
-        <Card className="rounded-3xl p-6 md:p-8 shadow-sm">
+      <main className="flex-1 max-w-md w-full mx-auto px-2.5 py-4 md:py-12 flex flex-col justify-center gap-6">
+        <Card className="rounded-[28px] p-6 md:p-8 shadow-sm">
           <div className="text-center flex flex-col items-center">
             <div className="size-12 rounded-full bg-primary/10 flex items-center justify-center mb-3">
               <TicketCheck className="size-6 text-primary" />
@@ -108,7 +108,7 @@ export default function CekReservasiPage() {
               />
             </div>
 
-            <Button type="submit" size="xl" className="mt-2 w-full" disabled={loading}>
+            <Button type="submit" variant="pastel" size="pill" className="mt-2 w-full" disabled={loading}>
               {loading ? <Loader2 className="animate-spin" /> : <Search />}
               {loading ? "Mencari..." : "Buka E-Tiket"}
             </Button>

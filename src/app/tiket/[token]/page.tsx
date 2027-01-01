@@ -3,16 +3,13 @@
 import { useEffect, useState, useRef, use, useCallback } from "react";
 import Link from "next/link";
 import { Header } from "@/components/Header";
-import { Stepper } from "@/components/Stepper";
 import { formatRupiah, formatDateIndo, formatTimeRange, getStatusInfo } from "@/lib/format";
 import { downloadCodeCard } from "@/lib/code-card";
 import { formatJadwal } from "@/server/time";
 import { toast } from "sonner";
-import { AlertTriangle, Check, Copy, Download, MessageCircle, Phone, Search } from "lucide-react";
+import { AlertTriangle, CalendarDays, Check, Clock, Copy, Download, MapPin, MessageCircle, NotebookPen, Phone, Search, UserRound } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { QrisPayment } from "@/components/QrisPayment";
 
@@ -139,23 +136,29 @@ export default function TiketPage({
     }
   };
 
-  return (
-    <div className="min-h-screen flex flex-col">
-      <Header />
-      <Stepper currentStep={5} />
+  const servingLabel =
+    ticket?.servingTime === "ON_ARRIVAL"
+      ? "Saat tiba"
+      : ticket?.servingTime === "AFTER_30_MIN"
+        ? "30 menit setelah tiba"
+        : `Pukul ${ticket?.servingAt ? formatTimeRange(ticket.servingAt, ticket.servingAt).split("–")[0] : ""} WIB`;
+  const status = ticket ? getStatusInfo(ticket.status) : null;
 
-      <main className="flex-1 max-w-3xl w-full mx-auto p-4 md:py-8 flex flex-col gap-6">
+  return (
+    <div className="scene min-h-screen flex flex-col">
+      <Header />
+
+      <main className="flex-1 max-w-md w-full mx-auto px-2.5 pb-3 flex flex-col">
         {loading && (
-          <Card className="p-8 items-center gap-4" aria-label="Memuat e-tiket reservasi">
-            <Skeleton className="h-6 w-28 rounded-full" />
-            <Skeleton className="h-8 w-1/2" />
-            <Skeleton className="h-4 w-1/3" />
-            <Skeleton className="size-48 rounded-2xl" />
-          </Card>
+          <div className="mt-3 rounded-[28px] bg-white p-8 flex flex-col items-center gap-4" aria-label="Memuat e-tiket reservasi">
+            <Skeleton className="h-4 w-24" />
+            <Skeleton className="h-14 w-48" />
+            <Skeleton className="h-4 w-2/3" />
+          </div>
         )}
 
         {!loading && error && (
-          <Alert variant="destructive" className="bg-white p-6">
+          <Alert variant="destructive" className="mt-3 rounded-3xl bg-white p-6">
             <AlertTriangle />
             <AlertTitle>{error}</AlertTitle>
             <AlertDescription>
@@ -169,46 +172,38 @@ export default function TiketPage({
           </Alert>
         )}
 
-        {!loading && ticket && (
-          <div className="flex flex-col gap-5">
-            {/* Ticket Header & Status Card */}
-            <Card className="rounded-3xl p-6 md:p-8 items-center text-center gap-0 shadow-sm">
-              {/* Status Banner */}
-              {(() => {
-                const s = getStatusInfo(ticket.status);
-                return (
-                  <Badge className={`px-4 py-1.5 h-auto text-xs uppercase tracking-wider mb-4 ${s.bg} ${s.text}`}>
-                    {s.label}
-                  </Badge>
-                );
-              })()}
+        {!loading && ticket && status && (
+          <>
+            <div className="px-2 pt-3 pb-4 text-white">
+              <h1 className="text-[26px] font-extrabold tracking-tight">
+                {canCheckIn
+                  ? `Sampai jumpa ${formatDateIndo(ticket.startAt).split(",")[0]}!`
+                  : ticket.status === "PENDING_PAYMENT"
+                    ? "Satu langkah lagi"
+                    : status.label}
+              </h1>
+              {ticket.status === "PENDING_PAYMENT" && (
+                <p className="mt-1 text-sm text-white/85">Bayar lewat QRIS di bawah untuk mengunci ruanganmu.</p>
+              )}
+            </div>
 
-              <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight">{ticket.room.name}</h1>
-              <p className="text-xs md:text-sm text-muted-foreground mt-1">
-                {formatDateIndo(ticket.startAt)} • {formatTimeRange(ticket.startAt, ticket.endAt)}
-              </p>
-
-              {/* Booking Code with Copy */}
-              <div className="mt-5 flex flex-col items-center gap-2 bg-muted px-8 py-5 rounded-2xl border w-full max-w-xs">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                  Kode Reservasi
-                </span>
-                <span
-                  className="font-mono font-extrabold text-5xl tracking-[0.3em] pl-[0.3em] text-brand"
-                  aria-label={`Kode reservasi ${ticket.code.split("").join(" ")}`}
-                >
-                  {ticket.code}
-                </span>
-                <Button type="button" variant="ghost" size="sm" onClick={handleCopyCode}>
-                  {copied ? <Check /> : <Copy />}
-                  {copied ? "Tersalin" : "Salin"}
-                </Button>
-                {canCheckIn && (
-                  <span className="text-[11px] text-muted-foreground">
-                    Tunjukkan kode ini ke kasir saat tiba di cafe
-                  </span>
-                )}
-              </div>
+            {/* Tiket: kode booking, sobekan berlubang, lalu detail */}
+            <div className="rounded-t-[28px] bg-white px-4 pt-6 pb-5 flex flex-col items-center text-center">
+              {/* Label status hanya saat perlu perhatian; tiket yang sudah lunas cukup kodenya */}
+              {!canCheckIn && (
+                <span className={`mb-3 rounded-full px-3 py-1 text-xs font-bold ${status.bg} ${status.text}`}>{status.label}</span>
+              )}
+              <span className="text-[13px] text-muted-foreground">Kode booking</span>
+              <span
+                className="mt-1 pl-[0.14em] text-[58px] leading-none font-extrabold tracking-[0.14em]"
+                aria-label={`Kode reservasi ${ticket.code.split("").join(" ")}`}
+              >
+                {ticket.code}
+              </span>
+              <Button type="button" variant="ghost" size="sm" className="mt-2 rounded-full" onClick={handleCopyCode}>
+                {copied ? <Check /> : <Copy />}
+                {copied ? "Tersalin" : "Salin kode"}
+              </Button>
 
               {/* Pembayaran QRIS (R-Q2, R-Q4) */}
               {ticket.status === "PENDING_PAYMENT" && ticket.qris && (
@@ -224,86 +219,73 @@ export default function TiketPage({
                   onChanged={fetchTicket}
                 />
               )}
-
-              {/* Action Buttons: WA & Unduh Kode */}
-              <div className="mt-6 flex flex-wrap items-center justify-center gap-3 w-full">
-                <Button asChild size="lg" className="bg-emerald-600 hover:bg-emerald-700 text-white">
-                  <a href={ticket.wa.saveLink} target="_blank" rel="noopener noreferrer">
-                    <MessageCircle /> Simpan ke WhatsApp
-                  </a>
-                </Button>
-
-                {canCheckIn && (
-                  <Button type="button" variant="outline" size="lg" onClick={handleDownloadCode}>
-                    <Download /> Unduh Kode (PNG)
-                  </Button>
-                )}
-
-                <Button asChild variant="outline" size="lg">
-                  <a href={ticket.wa.contactCafeLink} target="_blank" rel="noopener noreferrer">
-                    <Phone /> Hubungi Cafe
-                  </a>
-                </Button>
-              </div>
-            </Card>
-
-            {/* Reservation Summary Details */}
-            <Card className="rounded-3xl p-6 md:p-8 gap-5">
-              <h2 className="text-base font-bold border-b pb-3">Detail Pemesan & Rincian Menu</h2>
-
-              <dl className="grid grid-cols-2 sm:grid-cols-3 gap-4 text-xs">
-                <div>
-                  <dt className="text-muted-foreground text-[11px]">Nama Pemesan</dt>
-                  <dd className="font-bold text-sm">{ticket.customerName}</dd>
-                </div>
-                <div>
-                  <dt className="text-muted-foreground text-[11px]">Jumlah Tamu</dt>
-                  <dd className="font-bold text-sm">{ticket.guestCount} orang</dd>
-                </div>
-                <div>
-                  <dt className="text-muted-foreground text-[11px]">Waktu Penyajian</dt>
-                  <dd className="font-bold">
-                    {ticket.servingTime === "ON_ARRIVAL" && "Saat Tiba"}
-                    {ticket.servingTime === "AFTER_30_MIN" && "30 Menit Setelah Tiba"}
-                    {ticket.servingTime === "CUSTOM" &&
-                      `Pukul ${ticket.servingAt ? formatTimeRange(ticket.servingAt, ticket.servingAt).split("–")[0] : ""} WIB`}
-                  </dd>
-                </div>
+            </div>
+            <div
+              aria-hidden="true"
+              className="relative h-5 bg-[radial-gradient(circle_at_0_50%,transparent_10px,#fff_11px)_left/51%_100%_no-repeat,radial-gradient(circle_at_100%_50%,transparent_10px,#fff_11px)_right/51%_100%_no-repeat] after:absolute after:inset-x-5 after:top-1/2 after:border-t-2 after:border-dashed after:border-border"
+            />
+            <div className="rounded-b-[28px] bg-white px-4 pt-1 pb-4">
+              <dl className="flex flex-col">
+                {[
+                  { icon: MapPin, k: "Ruangan", v: `${ticket.room.name} · ${ticket.guestCount} orang` },
+                  { icon: CalendarDays, k: "Jadwal", v: `${formatDateIndo(ticket.startAt)} · ${formatTimeRange(ticket.startAt, ticket.endAt)}` },
+                  { icon: Clock, k: "Makanan disajikan", v: servingLabel },
+                  { icon: UserRound, k: "Atas nama", v: ticket.customerName },
+                  ...(ticket.kitchenNote ? [{ icon: NotebookPen, k: "Catatan dapur", v: `“${ticket.kitchenNote}”` }] : []),
+                ].map((row) => (
+                  <div key={row.k} className="flex items-center gap-3 py-2">
+                    <span className="grid size-10 shrink-0 place-items-center rounded-full bg-mist">
+                      <row.icon className="size-4" />
+                    </span>
+                    <div className="leading-snug">
+                      <dt className="text-[13px] text-muted-foreground">{row.k}</dt>
+                      <dd className="text-[15px] font-bold">{row.v}</dd>
+                    </div>
+                  </div>
+                ))}
               </dl>
 
-              {ticket.kitchenNote && (
-                <div className="p-3 bg-muted/60 border rounded-xl text-xs">
-                  <span className="font-bold">Catatan Dapur:</span>{" "}
-                  <span className="italic text-muted-foreground">&quot;{ticket.kitchenNote}&quot;</span>
-                </div>
-              )}
-
-              {/* Items Table */}
-              <div className="mt-2">
-                <span className="block text-xs font-bold mb-2 uppercase tracking-wider">Menu Yang Dipesan</span>
-                <div className="divide-y border rounded-xl overflow-hidden">
-                  {ticket.items.map((item) => (
-                    <div key={item.id} className="p-3 bg-muted/30 flex items-center justify-between text-xs">
-                      <div>
-                        <span className="font-bold">
-                          {item.quantity}x {item.productName}
-                        </span>
-                        {item.option && <span className="text-muted-foreground ml-1">({item.option})</span>}
-                      </div>
-                      <span className="font-semibold">{formatRupiah(item.lineTotal)}</span>
-                    </div>
-                  ))}
-                </div>
-
-                <div className="mt-3 flex items-center justify-between p-3 bg-primary/5 rounded-xl">
-                  <span className="text-xs font-bold">
-                    {ticket.uniqueCode > 0 ? `Dibayar (termasuk kode unik +${formatRupiah(ticket.uniqueCode)}):` : "Total Pre-Order:"}
+              <div className="mt-2 border-t pt-3 flex flex-col gap-1 text-sm">
+                {ticket.items.map((item) => (
+                  <div key={item.id} className="flex justify-between gap-3">
+                    <span>
+                      {item.quantity}× {item.productName}
+                      {item.option && <span className="text-muted-foreground">, {item.option}</span>}
+                    </span>
+                    <span className="font-semibold">{formatRupiah(item.lineTotal)}</span>
+                  </div>
+                ))}
+                <div className="mt-2 flex items-baseline justify-between border-t pt-3">
+                  <span className="font-semibold text-muted-foreground">
+                    {ticket.uniqueCode > 0 ? `Dibayar (kode unik +${formatRupiah(ticket.uniqueCode)})` : "Total pre-order"}
                   </span>
-                  <span className="text-base font-extrabold">{formatRupiah(ticket.payAmount)}</span>
+                  <span className="text-lg font-extrabold">{formatRupiah(ticket.payAmount)}</span>
                 </div>
               </div>
-            </Card>
-          </div>
+
+              <a
+                href={ticket.wa.contactCafeLink}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-3 flex items-center justify-center gap-1.5 py-2 text-sm font-semibold text-muted-foreground underline underline-offset-4"
+              >
+                <Phone className="size-4" /> Hubungi cafe
+              </a>
+            </div>
+
+            <div className="dock mt-4 flex gap-2 rounded-full p-1.5">
+              {canCheckIn && (
+                <Button type="button" variant="pastel" size="pill" className="flex-1 bg-white hover:bg-white/80" onClick={handleDownloadCode}>
+                  <Download /> Simpan
+                </Button>
+              )}
+              <Button asChild variant="pastel" size="pill" className="flex-1">
+                <a href={ticket.wa.saveLink} target="_blank" rel="noopener noreferrer">
+                  <MessageCircle /> Kirim ke WA
+                </a>
+              </Button>
+            </div>
+          </>
         )}
       </main>
     </div>

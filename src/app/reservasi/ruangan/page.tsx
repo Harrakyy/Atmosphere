@@ -4,15 +4,13 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Header } from "@/components/Header";
-import { Stepper } from "@/components/Stepper";
-import { AlertTriangle, ArrowLeft, ArrowRight, Check, Clock, Info, MapPin, Users } from "lucide-react";
+import { AlertTriangle, ArrowRight, CalendarDays, MapPin, Users } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useBookingDraft } from "@/lib/booking-draft";
-import { formatDateIndo, formatTimeRange } from "@/lib/format";
+import { formatDateIndo } from "@/lib/format";
+import { barPos, hhmm, wibMins } from "@/lib/timeline";
 
 interface RoomAvailability {
   id: string;
@@ -33,25 +31,18 @@ interface BusySlot {
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-// Blokir sehari penuh dipotong server ke 00.00–00.00, jadi ditampilkan sebagai "Seharian"
-function formatBusySlot(slot: BusySlot): string {
-  return Date.parse(slot.endAt) - Date.parse(slot.startAt) >= DAY_MS
-    ? "Seharian"
-    : formatTimeRange(slot.startAt, slot.endAt).replace(" WIB", "");
-}
-
 function getReasonBadge(reason: RoomAvailability["reason"], room: RoomAvailability) {
   switch (reason) {
     case "BOOKED":
-      return { text: "Sudah Dipesan", desc: "Ruangan terisi pada jam tersebut." };
+      return { text: "Penuh", desc: "Sudah dipesan pada jam ini." };
     case "BLOCKED":
-      return { text: "Sedang Maintenance", desc: "Jadwal ruangan sedang diblokir untuk pemeliharaan." };
+      return { text: "Perawatan", desc: "Ruangan sedang dalam perawatan." };
     case "CAPACITY_TOO_SMALL":
-      return { text: "Kapasitas Terlalu Kecil", desc: `Maksimal hanya ${room.maxGuests} orang.` };
+      return { text: "Terlalu kecil", desc: `Maksimal ${room.maxGuests} orang.` };
     case "BELOW_MIN_GUESTS":
-      return { text: "Kurang dari Min. Tamu", desc: `Minimal ${room.minGuests} orang untuk ruangan ini.` };
+      return { text: "Terlalu besar", desc: `Minimal ${room.minGuests} tamu.` };
     default:
-      return { text: "Tidak Tersedia", desc: "Tidak dapat dipesan pada jam ini." };
+      return { text: "Tidak tersedia", desc: "Tidak bisa dipesan pada jam ini." };
   }
 }
 
@@ -130,58 +121,46 @@ export default function PilihRuanganPage() {
     router.push("/reservasi/menu");
   };
 
+  const available = rooms.filter((r) => r.available);
+  const unavailable = rooms.filter((r) => !r.available);
+
   return (
-    <div className="min-h-screen flex flex-col">
-      <Header />
-      <Stepper currentStep={2} />
+    <div className="scene scene-soft min-h-screen flex flex-col">
+      <Header step={2} back="/" title="Pilih ruangan" />
 
-      <main className="flex-1 max-w-4xl w-full mx-auto p-4 md:py-8 flex flex-col gap-6">
-        {/* Selection Summary Pill */}
-        <Card className="p-4 md:p-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-3">
-          <div>
-            <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider block">
-              Jadwal Pilihan Anda
-            </span>
-            <span className="text-sm md:text-base font-bold">
-              {draft.date ? formatDateIndo(draft.date) : "—"} • {draft.start}–{draft.end} WIB ({draft.guests} Tamu)
-            </span>
-          </div>
-
-          <Button asChild variant="outline" size="sm">
-            <Link href="/">
-              <ArrowLeft />
-              Ubah Waktu
-            </Link>
-          </Button>
-        </Card>
-
-        {/* Heading */}
-        <div>
-          <h1 className="text-xl md:text-2xl font-bold">2. Pilih Ruangan Pertemuan</h1>
-          <p className="text-xs md:text-sm text-muted-foreground mt-1">
-            Pilih ruangan privat yang sesuai dengan ukuran rombongan dan kebutuhan acara Anda.
-          </p>
+      <main className="flex-1 max-w-5xl w-full mx-auto px-2.5 pb-6 flex flex-col gap-2">
+        <div className="glass mt-1.5 flex items-center gap-3 rounded-3xl p-2.5 pl-3 md:max-w-md">
+          <span className="grid size-10 shrink-0 place-items-center rounded-full bg-white/20">
+            <CalendarDays className="size-5" />
+          </span>
+          <span className="flex flex-1 flex-col text-[13px] leading-snug text-white/80">
+            <b className="text-[15px] text-white">
+              {draft.date ? formatDateIndo(draft.date) : "—"} · {draft.start}–{draft.end}
+            </b>
+            {draft.guests} orang
+          </span>
+          <Link href="/" className="px-2 py-2 text-sm font-bold underline underline-offset-4">
+            Ubah
+          </Link>
         </div>
 
-        {/* Loading State */}
         {loading && (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5" aria-label="Memeriksa ketersediaan ruangan">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2" aria-label="Memeriksa ketersediaan ruangan">
             {[0, 1].map((i) => (
-              <Card key={i} className="overflow-hidden p-0 gap-0">
-                <Skeleton className="h-44 w-full rounded-none" />
-                <div className="p-5 flex flex-col gap-3">
+              <div key={i} className="rounded-[28px] bg-white p-2.5">
+                <Skeleton className="h-32 w-full rounded-[20px]" />
+                <div className="p-2 flex flex-col gap-3">
                   <Skeleton className="h-5 w-1/2" />
-                  <Skeleton className="h-4 w-3/4" />
-                  <Skeleton className="h-9 w-full" />
+                  <Skeleton className="h-6 w-full" />
+                  <Skeleton className="h-11 w-full rounded-full" />
                 </div>
-              </Card>
+              </div>
             ))}
           </div>
         )}
 
-        {/* Error State */}
         {!loading && error && (
-          <Alert variant="destructive" className="bg-white">
+          <Alert variant="destructive" className="rounded-3xl bg-white">
             <AlertTriangle />
             <AlertTitle>{error}</AlertTitle>
             <AlertDescription>
@@ -192,106 +171,101 @@ export default function PilihRuanganPage() {
           </Alert>
         )}
 
-        {/* Rooms Grid */}
         {!loading && !error && (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-            {rooms.map((room) => {
-              const reasonBadge = !room.available ? getReasonBadge(room.reason, room) : null;
+          <>
+            <h1 className="px-2 pt-3 text-xl font-extrabold tracking-tight text-white">
+              {available.length > 0 ? `${available.length} ruangan cocok` : "Belum ada ruangan yang cocok"}
+            </h1>
+            {available.length === 0 && (
+              <p className="px-2 -mt-1 text-sm text-white/85">Coba ganti jam, tanggal, atau jumlah tamu.</p>
+            )}
 
-              return (
-                <Card
-                  key={room.id}
-                  className={`overflow-hidden p-0 gap-0 justify-between transition-all ${
-                    room.available ? "hover:border-primary hover:shadow-md" : "opacity-75"
-                  }`}
-                >
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+              {available.map((room) => (
+                <div key={room.id} className="rounded-[28px] bg-white p-2.5">
                   {room.photoUrl && (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={room.photoUrl}
-                      alt={`Foto ${room.name}`}
-                      loading="lazy"
-                      className={`w-full h-44 object-cover bg-muted ${room.available ? "" : "grayscale"}`}
-                    />
+                    <img src={room.photoUrl} alt={`Foto ${room.name}`} loading="lazy" className="w-full h-36 md:h-44 rounded-[20px] object-cover bg-muted" />
                   )}
-                  <div className="p-5 md:p-6 flex-1">
-                    <div className="flex items-start justify-between gap-3 mb-2">
+                  <div className="px-1.5 pt-3 pb-1 flex flex-col gap-2.5">
+                    <div className="flex items-start justify-between gap-2">
                       <div>
-                        <h2 className="text-lg font-bold">{room.name}</h2>
-                        {room.location && (
-                          <span className="inline-flex items-center gap-1 text-xs text-muted-foreground font-medium">
-                            <MapPin className="size-3" /> {room.location}
-                          </span>
-                        )}
+                        <h2 className="text-lg font-extrabold tracking-tight">{room.name}</h2>
+                        <span className="flex items-center gap-1 text-[13px] text-muted-foreground">
+                          <Users className="size-3.5" /> {room.minGuests}–{room.maxGuests} orang · gratis sewa
+                          {room.location && (
+                            <>
+                              {" "}· <MapPin className="size-3.5" /> {room.location}
+                            </>
+                          )}
+                        </span>
                       </div>
-
-                      <Badge variant="outline" className="whitespace-nowrap">
-                        <Users /> {room.minGuests}–{room.maxGuests} orang
-                      </Badge>
+                      <span className="shrink-0 rounded-full bg-tint px-2.5 py-1 text-[11px] font-bold text-[#2E4A9E]">Kosong</span>
                     </div>
 
-                    {/* Facilities Chips */}
-                    {room.facilities && room.facilities.length > 0 && (
-                      <div className="flex flex-wrap gap-1.5 mt-3 mb-4">
+                    {room.facilities?.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5">
                         {room.facilities.map((fac) => (
-                          <Badge key={fac} variant="secondary" className="font-medium text-muted-foreground">
-                            <Check /> {fac}
-                          </Badge>
+                          <span key={fac} className="rounded-full bg-mist px-2.5 py-1 text-xs font-semibold text-slate-600">
+                            {fac}
+                          </span>
                         ))}
                       </div>
                     )}
 
-                    {/* Jam terisi di tanggal ini (sudah termasuk jeda 30 menit dan blokir) */}
-                    {busyByRoom[room.id] && (
-                      <p className="flex items-start gap-1.5 text-[11px] text-muted-foreground mb-3">
-                        <Clock className="size-3.5 shrink-0 mt-px" />
-                        <span>
-                          <span className="font-bold text-foreground">
-                            Terisi {draft.date ? formatDateIndo(draft.date) : ""}:{" "}
-                          </span>
-                          {busyByRoom[room.id].length > 0
-                            ? `${busyByRoom[room.id].map(formatBusySlot).join(", ")} WIB`
-                            : "Belum ada, semua jam masih kosong"}
-                        </span>
-                      </p>
-                    )}
-
-                    {/* Reason Alert for Unavailable Room */}
-                    {reasonBadge && (
-                      <Alert className="border-amber-200 bg-amber-50 text-amber-800">
-                        <Info />
-                        <AlertTitle>{reasonBadge.text}</AlertTitle>
-                        <AlertDescription className="text-amber-700">{reasonBadge.desc}</AlertDescription>
-                      </Alert>
-                    )}
-                  </div>
-
-                  {/* Room Selection Footer */}
-                  <div className="p-4 bg-muted/60 border-t flex items-center justify-between">
+                    {/* Garis waktu 10–22: jam pilihanmu (pastel) dan jam terisi (arsir, sudah termasuk jeda 30 menit dan blokir) */}
                     <div>
-                      <span className="block text-[10px] text-muted-foreground font-medium">Biaya Sewa</span>
-                      <span className="text-xs font-bold text-emerald-700">Gratis (Pre-Order Menu)</span>
+                      <div className="relative h-6 overflow-hidden rounded-full bg-mist">
+                        {(busyByRoom[room.id] ?? []).map((b) => (
+                          <span
+                            key={b.startAt}
+                            className="absolute inset-y-0 bg-[repeating-linear-gradient(135deg,#D5DCE8_0_4px,#E6EAF1_4px_8px)]"
+                            style={barPos(wibMins(b.startAt), wibMins(b.endAt), Date.parse(b.endAt) - Date.parse(b.startAt) >= DAY_MS)}
+                          />
+                        ))}
+                        <span
+                          className="absolute inset-y-[3px] grid place-items-center rounded-full bg-pastel text-[11px] font-extrabold"
+                          style={barPos(hhmm(draft.start), hhmm(draft.end))}
+                        >
+                          Kamu
+                        </span>
+                      </div>
+                      <div className="mt-1 flex justify-between text-[11px] text-muted-foreground" aria-hidden="true">
+                        <span>10</span><span>13</span><span>16</span><span>19</span><span>22</span>
+                      </div>
                     </div>
 
-                    <Button
-                      type="button"
-                      size="lg"
-                      disabled={!room.available}
-                      onClick={() => handleSelectRoom(room)}
-                    >
-                      {room.available ? (
-                        <>
-                          Pilih Ruangan Ini <ArrowRight />
-                        </>
-                      ) : (
-                        "Tidak Tersedia"
-                      )}
+                    <Button type="button" variant="pastel" size="pill" onClick={() => handleSelectRoom(room)}>
+                      Pilih {room.name} <ArrowRight />
                     </Button>
                   </div>
-                </Card>
-              );
-            })}
-          </div>
+                </div>
+              ))}
+            </div>
+
+            {unavailable.length > 0 && (
+              <div className="rounded-[28px] bg-white px-4 py-3">
+                <h2 className="pb-1 text-[17px] font-extrabold tracking-tight">Tidak cocok untuk jadwal ini</h2>
+                {unavailable.map((room) => (
+                  <div key={room.id} className="flex items-center gap-3 border-t py-2.5 first-of-type:border-t-0">
+                    {room.photoUrl && (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={room.photoUrl} alt="" loading="lazy" className="size-11 rounded-full object-cover grayscale opacity-80" />
+                    )}
+                    <div className="flex-1">
+                      <b className="block text-[15px]">
+                        {room.name} · {room.minGuests}–{room.maxGuests} orang
+                      </b>
+                      <span className="text-[13px] text-muted-foreground">{getReasonBadge(room.reason, room).desc}</span>
+                    </div>
+                    <span className="shrink-0 rounded-full bg-mist px-2 py-0.5 text-[11px] font-bold text-muted-foreground">
+                      {getReasonBadge(room.reason, room).text}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </>
         )}
       </main>
     </div>

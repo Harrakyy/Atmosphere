@@ -2,7 +2,7 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
-/* Token desain Atmosphere (hari-03): navy, magenta, latar krem, border pasir */
+/* Token desain Atmosphere: navy + keluarga biru Setor; magenta (--brand) tinggal dipakai panel admin */
 :root {
   --background: #F3F2EF;
   --foreground: #1C2955;
@@ -25,12 +25,15 @@
   --brand: #D81B60;
   --brand-hover: #B5164F;
   --radius: 0.75rem;
+  --pastel: #CFDDFA;
+  --mist: #F1F4F9;
+  --tint: #E6ECF8;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-inter), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-sans: var(--font-manrope), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --font-heading: var(--font-sans);
   --color-ring: var(--ring);
   --color-input: var(--input);
@@ -50,6 +53,9 @@
   --color-card: var(--card);
   --color-brand: var(--brand);
   --color-brand-hover: var(--brand-hover);
+  --color-pastel: var(--pastel);
+  --color-mist: var(--mist);
+  --color-tint: var(--tint);
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -69,6 +75,41 @@
   button:not(:disabled),
   [role="button"]:not(:disabled) {
     cursor: pointer;
+  }
+}
+
+/* Halaman pelanggan: foto kafe di belakang, kaca untuk bagian yang menempel, kartu putih untuk isi */
+@layer components {
+  .scene {
+    isolation: isolate;
+    background-color: #1C2955;
+  }
+  .scene::before {
+    content: "";
+    position: fixed;
+    inset: -12px;
+    z-index: -1;
+    background:
+      linear-gradient(180deg, rgb(28 41 85 / 0.8), rgb(28 41 85 / 0.3) 32%, rgb(28 41 85 / 0.2) 62%, rgb(28 41 85 / 0.6)),
+      #1C2955 url(/ruangan/1.jpeg) center / cover;
+  }
+  .scene-soft::before {
+    filter: blur(6px) saturate(1.15);
+  }
+  .glass {
+    color: #fff;
+    background: rgb(255 255 255 / 0.14);
+    border: 1px solid rgb(255 255 255 / 0.24);
+    backdrop-filter: blur(20px) saturate(1.6);
+  }
+  .dock {
+    position: sticky;
+    bottom: 12px;
+    z-index: 30;
+    background: rgb(255 255 255 / 0.75);
+    border: 1px solid rgb(255 255 255 / 0.6);
+    backdrop-filter: blur(20px) saturate(1.8);
+    box-shadow: 0 10px 30px rgb(15 23 42 / 0.28);
   }
 }
 
