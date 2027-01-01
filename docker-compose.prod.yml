@@ -1,0 +1,36 @@
+# Produksi (Coolify): aplikasi + Postgres. Database tidak dibuka ke luar; aplikasi menyambung lewat jaringan internal.
+# SERVICE_* dibuat otomatis oleh Coolify (password, secret, URL). docker-compose.yml tetap untuk pengembangan lokal.
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    environment:
+      - SERVICE_URL_APP_3000
+      - DATABASE_URL=postgresql://atm:${SERVICE_PASSWORD_POSTGRES}@postgres:5432/atmosphere
+      - BETTER_AUTH_SECRET=${SERVICE_BASE64_64_AUTH}
+      - APP_URL=${SERVICE_URL_APP:-http://localhost:3000}
+      - BETTER_AUTH_URL=${SERVICE_URL_APP:-http://localhost:3000}
+      - ADMIN_SEED_EMAIL=${ADMIN_SEED_EMAIL:-admin@atmosphere.cafe}
+      - ADMIN_SEED_PASSWORD=${ADMIN_SEED_PASSWORD}
+      - BLOB_READ_WRITE_TOKEN=${BLOB_READ_WRITE_TOKEN}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  postgres:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      - POSTGRES_USER=atm
+      - POSTGRES_PASSWORD=${SERVICE_PASSWORD_POSTGRES}
+      - POSTGRES_DB=atmosphere
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U atm -d atmosphere"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+volumes:
+  postgres-data:
